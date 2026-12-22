@@ -424,7 +424,7 @@
     const STORAGE_KEYS = {
       city: 'bkl_selected_city_v1',
       weatherCache: 'bkl_weather_cache_v1',
-      alertsCache: 'bkl_alerts_cache_v1',
+      alertsCache: 'bkl_alerts_cache_v2',
       notes: 'bkl_pinboard_notes_v1',
       customLinks: 'bkl_custom_links_v1',
     };
@@ -737,7 +737,7 @@
     }
 
     // =========================================================================
-    // NINA Amtliche Warnungen (mit sicherem Fetch & Fallback)
+    // NINA Amtliche Warnungen (über die Netlify Function, Hinweis nur bei Fehler)
     // =========================================================================
     async function loadNinaAlerts(forceRefresh = false) {
       const badge = document.getElementById('alerts-badge');
@@ -756,48 +756,40 @@
         return;
       }
 
-      const endpoints = [
-        'https://warnung.bund.de/api31/mowas/mapData.json',
-        'https://warnung.bund.de/api31/dwd/mapData.json',
-      ];
-
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 10000);
       try {
-        const collected = [];
-        for (const url of endpoints) {
-          const controller = new AbortController();
-          const timer = setTimeout(() => controller.abort(), 5000);
-          try {
-            const res = await fetch(url, { signal: controller.signal });
-            if (!res.ok) continue;
-            const items = await res.json();
-            if (!Array.isArray(items)) continue;
-            const relevant = items.filter((item) => {
-              const text = JSON.stringify(item).toLowerCase();
-              return text.includes('breisgau') || text.includes('08315') || text.includes('krozingen');
-            });
-            collected.push(...relevant.slice(0, 6));
-          } finally {
-            clearTimeout(timer);
-          }
-        }
+        const res = await fetch('/.netlify/functions/nina', { signal: controller.signal });
+        if (!res.ok) throw new Error(`NINA-Abruf fehlgeschlagen (${res.status})`);
+        const items = await res.json();
+        if (!Array.isArray(items)) throw new Error('Unerwartete NINA-Antwort');
 
-        localStorage.setItem(STORAGE_KEYS.alertsCache, JSON.stringify({ timestamp: Date.now(), items: collected }));
-        renderAlerts(collected, 'Live');
-      } catch {
-        if (cached?.items) {
-          renderAlerts(cached.items, 'Cache');
-        } else {
-          badge.textContent = 'Hinweis';
-          badge.className = 'px-2.5 py-1 rounded-full text-[11px] font-semibold bg-amber-50 text-amber-800 border border-amber-200';
-          list.innerHTML = `
-            <div class="rounded-2xl bg-amber-50/80 border border-amber-200 p-4 text-xs text-amber-900 space-y-1.5">
-              <div class="font-bold">Direkter NINA-Abruf aktuell nicht verfügbar</div>
-              <p class="text-amber-800/90">Manche Browser oder Netzwerke blockieren den direkten API-Zugriff. Prüfe aktuelle Lagen direkt über warnung.bund.de.</p>
-            </div>
-          `;
+        renderAlerts(items, 'Live');
+        try {
+          localStorage.setItem(STORAGE_KEYS.alertsCache, JSON.stringify({ timestamp: Date.now(), items }));
+        } catch {
+          // Ohne Cache weiter: Die Warnungen sind bereits angezeigt.
         }
+      } catch {
+        badge.textContent = 'Hinweis';
+        badge.className = 'px-2.5 py-1 rounded-full text-[11px] font-semibold bg-amber-50 text-amber-800 border border-amber-200';
+        list.innerHTML = `
+          <div class="rounded-2xl bg-amber-50/80 border border-amber-200 p-4 text-xs text-amber-900 space-y-1.5">
+            <div class="font-bold">NINA-Abruf aktuell nicht verfügbar</div>
+            <p class="text-amber-800/90">Die Warnungen konnten nicht geladen werden. Prüfe die aktuelle Lage direkt über <a href="https://warnung.bund.de/" target="_blank" rel="noopener noreferrer" class="font-semibold underline underline-offset-2">warnung.bund.de</a>.</p>
+          </div>
+        `;
+      } finally {
+        clearTimeout(timer);
       }
     }
+
+    const ALERT_SEVERITY_LABELS = {
+      Minor: 'Gering',
+      Moderate: 'Mittel',
+      Severe: 'Schwer',
+      Extreme: 'Extrem',
+    };
 
     function renderAlerts(items, mode) {
       const badge = document.getElementById('alerts-badge');
@@ -819,8 +811,9 @@
       badge.className = 'px-2.5 py-1 rounded-full text-[11px] font-semibold bg-amber-50 text-amber-800 border border-amber-200';
 
       list.innerHTML = items.map((item) => {
-        const title = item.i18nTitle?.de || item.headline || 'Amtliche Warnmeldung';
-        const severity = item.severity || 'Meldung';
+        const data = item.payload?.data || {};
+        const title = item.i18nTitle?.de || data.headline || 'Amtliche Warnmeldung';
+        const severity = data.msgType === 'Cancel' ? 'Entwarnung' : ALERT_SEVERITY_LABELS[data.severity] || 'Meldung';
         return `
           <div class="rounded-2xl bg-amber-50/60 border border-amber-200 p-3.5 space-y-1">
             <div class="text-[10px] font-bold uppercase tracking-wider text-amber-700">${escapeHTML(severity)}</div>
