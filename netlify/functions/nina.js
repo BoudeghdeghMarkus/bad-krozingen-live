@@ -1,5 +1,5 @@
 export default async () => {
-  const url = "https://warnung.bund.de/api31/dashboard/08315.json";
+  const url = "https://warnung.bund.de/api31/dashboard/083150000000.json";
   try {
     const res = await fetch(url, { headers: { Accept: "application/json" } });
     if (!res.ok) {
