@@ -1,0 +1,1130 @@
+<!DOCTYPE html>
+<html lang="de" class="scroll-smooth">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Bad Krozingen Live – Lokales Dashboard</title>
+
+  <!-- Inter Schriftart -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS via CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+          },
+          boxShadow: {
+            glass: '0 10px 30px -10px rgba(15, 23, 42, 0.08), 0 4px 12px -4px rgba(15, 23, 42, 0.04)',
+            card: '0 4px 20px -4px rgba(15, 23, 42, 0.06)',
+          },
+        },
+      },
+    };
+  </script>
+
+  <style>
+    body {
+      background-color: #f4f7fb;
+      background-image:
+        radial-gradient(at 8% 0%, rgba(14, 165, 233, 0.12) 0px, transparent 48%),
+        radial-gradient(at 92% 8%, rgba(20, 184, 166, 0.10) 0px, transparent 45%),
+        radial-gradient(at 50% 100%, rgba(99, 102, 241, 0.06) 0px, transparent 55%);
+      color: #0f172a;
+      min-height: 100vh;
+    }
+
+    .glass-header {
+      background: rgba(255, 255, 255, 0.78);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+    }
+
+    .glass-card {
+      background: rgba(255, 255, 255, 0.86);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      border: 1px solid rgba(226, 232, 240, 0.9);
+    }
+
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .fade-up {
+      animation: fadeUp 0.25s ease-out forwards;
+    }
+  </style>
+</head>
+<body class="antialiased selection:bg-sky-100 selection:text-sky-900">
+
+  <!-- Toast-Benachrichtigungen -->
+  <div id="toast-container" class="fixed bottom-5 right-5 z-[100] flex flex-col gap-2 max-w-sm w-full px-4 sm:px-0 pointer-events-none"></div>
+
+  <!-- Header -->
+  <header class="sticky top-0 z-40 glass-header border-b border-slate-200/80">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3.5 space-y-3">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <!-- Titel & Untertitel -->
+        <div class="flex items-center gap-3 min-w-0">
+          <div class="w-11 h-11 rounded-2xl bg-gradient-to-br from-sky-600 to-teal-500 text-white flex items-center justify-center shadow-md shrink-0">
+            <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2.1" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 21s7-6.1 7-11.8A7 7 0 0 0 5 9.2C5 14.9 12 21 12 21z" />
+              <circle cx="12" cy="9.5" r="2.5" />
+            </svg>
+          </div>
+          <div class="min-w-0">
+            <div class="flex items-center gap-2 flex-wrap">
+              <h1 class="text-lg sm:text-xl font-extrabold tracking-tight text-slate-900">Bad Krozingen Live</h1>
+              <span id="active-city-pill" class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-sky-50 text-sky-700 border border-sky-200">
+                Bad Krozingen
+              </span>
+            </div>
+            <p class="text-xs text-slate-500 truncate">
+              Lokales Dashboard für Bad Krozingen &amp; Landkreis Breisgau-Hochschwarzwald
+            </p>
+          </div>
+        </div>
+
+        <!-- Live-Uhrzeit & Aktionen -->
+        <div class="flex items-center gap-2 sm:gap-3 flex-wrap">
+          <div class="hidden md:flex flex-col items-end px-3 py-1 rounded-xl bg-slate-100/80 border border-slate-200/70">
+            <span id="live-clock" class="text-sm font-bold text-slate-900 tabular-nums">--:--:--</span>
+            <span id="live-date" class="text-[11px] text-slate-500">Lade Datum…</span>
+          </div>
+
+          <button
+            type="button"
+            onclick="refreshAllData(true)"
+            class="px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-white text-slate-700 border border-slate-200 hover:bg-slate-50 hover:border-slate-300 transition inline-flex items-center gap-1.5 shadow-sm"
+            title="Wetter und Warnungen aktualisieren"
+          >
+            <svg id="refresh-icon" class="w-4 h-4 text-slate-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+            </svg>
+            <span class="hidden sm:inline">Aktualisieren</span>
+          </button>
+
+          <button
+            type="button"
+            onclick="openNoteModal()"
+            class="px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-slate-900 text-white hover:bg-slate-800 transition inline-flex items-center gap-1.5 shadow-sm"
+          >
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
+            </svg>
+            <span>Notiz / Tipp</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Schnellwechsel für Orte -->
+      <div class="flex items-center justify-between gap-3 flex-wrap pt-1 border-t border-slate-200/60">
+        <div class="flex items-center gap-1.5 flex-wrap" role="group" aria-label="Ort wechseln">
+          <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400 mr-1">Ort:</span>
+          <button type="button" data-city-btn="bad-krozingen" onclick="selectCity('bad-krozingen')" class="city-btn px-3 py-1 rounded-lg text-xs font-semibold border transition"></button>
+          <button type="button" data-city-btn="staufen" onclick="selectCity('staufen')" class="city-btn px-3 py-1 rounded-lg text-xs font-semibold border transition"></button>
+          <button type="button" data-city-btn="muellheim" onclick="selectCity('muellheim')" class="city-btn px-3 py-1 rounded-lg text-xs font-semibold border transition"></button>
+          <button type="button" data-city-btn="freiburg" onclick="selectCity('freiburg')" class="city-btn px-3 py-1 rounded-lg text-xs font-semibold border transition"></button>
+        </div>
+        <div class="text-[11px] text-slate-500 flex items-center gap-2">
+          <span class="sm:hidden font-semibold text-slate-700 tabular-nums" id="live-clock-mobile">--:--</span>
+          <span id="cache-info">Cache: wird geprüft…</span>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Hauptinhalt -->
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6">
+
+    <!-- Oberer Bereich: Live-Wetter & Amtliche Warnungen -->
+    <section class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+
+      <!-- 1. Live-Wetter & 7-Tage-Vorhersage -->
+      <article class="glass-card rounded-3xl shadow-glass p-5 sm:p-6 lg:col-span-7 flex flex-col justify-between gap-5">
+        <div class="space-y-4">
+          <div class="flex items-start justify-between gap-3">
+            <div>
+              <h2 class="text-base sm:text-lg font-extrabold text-slate-900 flex items-center gap-2">
+                <span id="weather-emoji" class="text-2xl">⛅</span>
+                <span>Wetter &amp; Vorhersage – <span id="weather-city-title">Bad Krozingen</span></span>
+              </h2>
+              <p id="weather-coords" class="text-xs text-slate-500 mt-0.5">Open-Meteo • 47.917° N, 7.702° E</p>
+            </div>
+            <span id="weather-badge" class="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-slate-100 text-slate-600 border border-slate-200">
+              Lädt…
+            </span>
+          </div>
+
+          <div class="rounded-2xl bg-gradient-to-br from-sky-50/90 via-white to-teal-50/60 border border-slate-200/80 p-4 sm:p-5 flex flex-wrap items-center justify-between gap-4">
+            <div>
+              <div class="flex items-baseline gap-2.5">
+                <span id="weather-temp" class="text-4xl sm:text-5xl font-black text-slate-900 tabular-nums">--°</span>
+                <span id="weather-condition" class="text-sm sm:text-base font-semibold text-slate-700">Wird geladen…</span>
+              </div>
+              <p id="weather-feels" class="text-xs text-slate-500 mt-1">Gefühlt --° • Niederschlag -- mm</p>
+            </div>
+
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 w-full sm:w-auto">
+              <div class="rounded-xl bg-white/90 border border-slate-200/80 px-3 py-2 text-center">
+                <div class="text-[10px] font-bold uppercase text-slate-400">Luftfeuchte</div>
+                <div id="weather-humidity" class="text-sm font-extrabold text-slate-800 tabular-nums">--%</div>
+              </div>
+              <div class="rounded-xl bg-white/90 border border-slate-200/80 px-3 py-2 text-center">
+                <div class="text-[10px] font-bold uppercase text-slate-400">Wind</div>
+                <div id="weather-wind" class="text-sm font-extrabold text-slate-800 tabular-nums">-- km/h</div>
+              </div>
+              <div class="rounded-xl bg-white/90 border border-slate-200/80 px-3 py-2 text-center">
+                <div class="text-[10px] font-bold uppercase text-slate-400">Aufgang</div>
+                <div id="weather-sunrise" class="text-sm font-extrabold text-slate-800 tabular-nums">--:--</div>
+              </div>
+              <div class="rounded-xl bg-white/90 border border-slate-200/80 px-3 py-2 text-center">
+                <div class="text-[10px] font-bold uppercase text-slate-400">Untergang</div>
+                <div id="weather-sunset" class="text-sm font-extrabold text-slate-800 tabular-nums">--:--</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 7-Tage-Mini-Vorhersage -->
+        <div>
+          <div class="flex items-center justify-between mb-2.5">
+            <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400">7-Tage-Vorhersage</span>
+            <span id="weather-updated-at" class="text-[11px] text-slate-400"></span>
+          </div>
+          <div id="forecast-grid" class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2"></div>
+        </div>
+      </article>
+
+      <!-- 2. Amtliche Warnungen (NINA API) -->
+      <article class="glass-card rounded-3xl shadow-glass p-5 sm:p-6 lg:col-span-5 flex flex-col justify-between gap-4">
+        <div class="space-y-3.5">
+          <div class="flex items-start justify-between gap-3">
+            <div>
+              <h2 class="text-base sm:text-lg font-extrabold text-slate-900 flex items-center gap-2">
+                <span>🛡️</span>
+                <span>Amtliche Warnungen (NINA)</span>
+              </h2>
+              <p class="text-xs text-slate-500 mt-0.5">Landkreis Breisgau-Hochschwarzwald</p>
+            </div>
+            <span id="alerts-badge" class="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-slate-100 text-slate-600 border border-slate-200">
+              Prüfe…
+            </span>
+          </div>
+
+          <div id="alerts-list" class="space-y-2.5 max-h-[340px] overflow-y-auto pr-1">
+            <div class="rounded-2xl bg-slate-50 border border-slate-200/80 p-4 text-xs text-slate-500">
+              Warnmeldungen werden abgerufen…
+            </div>
+          </div>
+        </div>
+
+        <div class="pt-3 border-t border-slate-200/70 flex flex-wrap items-center justify-between gap-2 text-xs">
+          <span class="text-slate-500">Quelle: BBK / NINA Warn-App</span>
+          <div class="flex items-center gap-3">
+            <a href="https://warnung.bund.de/" target="_blank" rel="noopener noreferrer" class="font-semibold text-sky-700 hover:text-sky-900 underline underline-offset-2">
+              warnung.bund.de
+            </a>
+            <a href="https://www.bbk.bund.de/DE/Warnung-Vorsorge/Warn-App-NINA/warn-app-nina_node.html" target="_blank" rel="noopener noreferrer" class="font-semibold text-slate-600 hover:text-slate-900 underline underline-offset-2">
+              NINA Info
+            </a>
+          </div>
+        </div>
+      </article>
+    </section>
+
+    <!-- Mittlerer Bereich: Lokale News, Stadt & Events -->
+    <section class="glass-card rounded-3xl shadow-glass p-5 sm:p-6 space-y-5">
+      <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+        <div>
+          <h2 class="text-lg sm:text-xl font-extrabold text-slate-900">Lokale News, Stadt &amp; Events</h2>
+          <p class="text-xs sm:text-sm text-slate-500">
+            Kuratierte Anlaufstellen für Bad Krozingen &amp; Umgebung – ergänzt durch eigene lokale Links.
+          </p>
+        </div>
+
+        <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
+          <div class="relative sm:w-64">
+            <input
+              id="hub-search"
+              type="text"
+              oninput="renderHubItems()"
+              placeholder="Suchen (z. B. Kurhaus, Rathaus, B3)…"
+              class="w-full pl-9 pr-3 py-2 rounded-xl bg-white border border-slate-200 text-xs sm:text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:border-sky-400 focus:ring-2 focus:ring-sky-100"
+            />
+            <svg class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35M17 11A6 6 0 115 11a6 6 0 0112 0z" />
+            </svg>
+          </div>
+          <button
+            type="button"
+            onclick="openLinkModal()"
+            class="px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-sky-600 text-white hover:bg-sky-700 transition shrink-0"
+          >
+            + Link hinzufügen
+          </button>
+        </div>
+      </div>
+
+      <!-- Kategorie-Filter -->
+      <div class="flex items-center gap-2 flex-wrap" role="group" aria-label="Kategorien">
+        <button type="button" data-hub-cat="all" onclick="setHubCategory('all')" class="hub-cat-btn px-3.5 py-1.5 rounded-xl text-xs font-semibold border transition"></button>
+        <button type="button" data-hub-cat="stadt" onclick="setHubCategory('stadt')" class="hub-cat-btn px-3.5 py-1.5 rounded-xl text-xs font-semibold border transition"></button>
+        <button type="button" data-hub-cat="blaulicht" onclick="setHubCategory('blaulicht')" class="hub-cat-btn px-3.5 py-1.5 rounded-xl text-xs font-semibold border transition"></button>
+        <button type="button" data-hub-cat="kultur" onclick="setHubCategory('kultur')" class="hub-cat-btn px-3.5 py-1.5 rounded-xl text-xs font-semibold border transition"></button>
+      </div>
+
+      <!-- Karten-Grid -->
+      <div id="hub-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+    </section>
+
+    <!-- Unterer Bereich: Persönliche Pinnwand / Notizen -->
+    <section class="glass-card rounded-3xl shadow-glass p-5 sm:p-6 space-y-5">
+      <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div>
+          <h2 class="text-lg sm:text-xl font-extrabold text-slate-900">Persönliche Pinnwand &amp; Notizen</h2>
+          <p class="text-xs sm:text-sm text-slate-500">
+            Erinnerungen, Erledigungen oder Lieblingsorte in Bad Krozingen – lokal gespeichert.
+          </p>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <button type="button" onclick="exportPinboardJSON()" class="px-3 py-2 rounded-xl text-xs font-semibold bg-white text-slate-700 border border-slate-200 hover:bg-slate-50 transition">
+            JSON Export
+          </button>
+          <label class="px-3 py-2 rounded-xl text-xs font-semibold bg-white text-slate-700 border border-slate-200 hover:bg-slate-50 transition cursor-pointer">
+            JSON Import
+            <input type="file" accept=".json,application/json" class="hidden" onchange="importPinboardJSON(event)" />
+          </label>
+          <button type="button" onclick="resetLocalData()" class="px-3 py-2 rounded-xl text-xs font-semibold text-rose-600 bg-rose-50 border border-rose-200 hover:bg-rose-100 transition">
+            Zurücksetzen
+          </button>
+        </div>
+      </div>
+
+      <!-- Schnell-Eingabe -->
+      <form onsubmit="addQuickNote(event)" class="grid grid-cols-1 sm:grid-cols-12 gap-2.5">
+        <input
+          id="quick-note-text"
+          type="text"
+          required
+          placeholder="Neue Notiz, Erledigung oder Ort (z. B. Wochenmarkt, Vita Classica, Bäckerei)…"
+          class="sm:col-span-6 px-3.5 py-2.5 rounded-xl bg-white border border-slate-200 text-sm text-slate-900 placeholder-slate-400 focus:outline-none focus:border-sky-400 focus:ring-2 focus:ring-sky-100"
+        />
+        <select
+          id="quick-note-tag"
+          class="sm:col-span-3 px-3 py-2.5 rounded-xl bg-white border border-slate-200 text-sm text-slate-800 focus:outline-none focus:border-sky-400"
+        >
+          <option value="Erledigung">Erledigung</option>
+          <option value="Ort / Tipp">Ort / Tipp</option>
+          <option value="Termin">Termin</option>
+        </select>
+        <button
+          type="submit"
+          class="sm:col-span-3 px-4 py-2.5 rounded-xl text-sm font-semibold bg-slate-900 text-white hover:bg-slate-800 transition"
+        >
+          Anpinnen
+        </button>
+      </form>
+
+      <!-- Filter für Notizen -->
+      <div class="flex items-center gap-2 flex-wrap">
+        <button type="button" data-note-filter="all" onclick="setNoteFilter('all')" class="note-filter-btn px-3 py-1 rounded-lg text-xs font-semibold border transition"></button>
+        <button type="button" data-note-filter="open" onclick="setNoteFilter('open')" class="note-filter-btn px-3 py-1 rounded-lg text-xs font-semibold border transition"></button>
+        <button type="button" data-note-filter="done" onclick="setNoteFilter('done')" class="note-filter-btn px-3 py-1 rounded-lg text-xs font-semibold border transition"></button>
+      </div>
+
+      <!-- Notizen-Liste -->
+      <div id="notes-list" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3"></div>
+    </section>
+  </main>
+
+  <!-- Footer -->
+  <footer class="border-t border-slate-200/80 bg-white/70 mt-10">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-5 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-500">
+      <p><strong class="text-slate-800">Bad Krozingen Live</strong> • Wetter via Open-Meteo • Warnungen via NINA</p>
+      <p>Lokale Speicherung im Browser (localStorage) • Keine API-Keys erforderlich</p>
+    </div>
+  </footer>
+
+  <!-- Modal: Neue Notiz / Tipp -->
+  <div id="note-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-900/40 backdrop-blur-sm">
+    <div class="bg-white rounded-3xl border border-slate-200 shadow-2xl w-full max-w-md p-6 space-y-4 fade-up">
+      <div class="flex items-center justify-between">
+        <h3 class="text-lg font-extrabold text-slate-900">Lokale Notiz erstellen</h3>
+        <button type="button" onclick="closeNoteModal()" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100">✕</button>
+      </div>
+      <form onsubmit="submitModalNote(event)" class="space-y-3">
+        <div>
+          <label class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1">Kategorie</label>
+          <select id="modal-note-tag" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm">
+            <option value="Erledigung">Erledigung</option>
+            <option value="Ort / Tipp">Ort / Tipp</option>
+            <option value="Termin">Termin</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1">Text</label>
+          <textarea id="modal-note-text" rows="3" required placeholder="z. B. Samstags auf den Wochenmarkt, Fahrrad-Check…" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:border-sky-400"></textarea>
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" onclick="closeNoteModal()" class="px-4 py-2 rounded-xl text-xs font-semibold border border-slate-200 text-slate-600 hover:bg-slate-50">Abbrechen</button>
+          <button type="submit" class="px-4 py-2 rounded-xl text-xs font-semibold bg-slate-900 text-white hover:bg-slate-800">Speichern</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Eigenen Link hinzufügen -->
+  <div id="link-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-900/40 backdrop-blur-sm">
+    <div class="bg-white rounded-3xl border border-slate-200 shadow-2xl w-full max-w-md p-6 space-y-4 fade-up">
+      <div class="flex items-center justify-between">
+        <h3 class="text-lg font-extrabold text-slate-900">Lokalen Link hinzufügen</h3>
+        <button type="button" onclick="closeLinkModal()" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100">✕</button>
+      </div>
+      <form onsubmit="submitCustomLink(event)" class="space-y-3">
+        <div>
+          <label class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1">Bereich</label>
+          <select id="link-category" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm">
+            <option value="stadt">Stadt &amp; Amt</option>
+            <option value="blaulicht">Blaulicht &amp; Verkehr</option>
+            <option value="kultur">Kultur &amp; Events</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1">Titel</label>
+          <input id="link-title" type="text" required placeholder="z. B. Rathaus Bad Krozingen" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm" />
+        </div>
+        <div>
+          <label class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1">Kurzbeschreibung</label>
+          <input id="link-desc" type="text" required placeholder="Kurzinfo zur Quelle" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm" />
+        </div>
+        <div>
+          <label class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1">URL (https://…)</label>
+          <input id="link-url" type="url" required placeholder="https://www.bad-krozingen.de" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm" />
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" onclick="closeLinkModal()" class="px-4 py-2 rounded-xl text-xs font-semibold border border-slate-200 text-slate-600 hover:bg-slate-50">Abbrechen</button>
+          <button type="submit" class="px-4 py-2 rounded-xl text-xs font-semibold bg-sky-600 text-white hover:bg-sky-700">Hinzufügen</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // Konfiguration & Starterdaten (rein lokal für Bad Krozingen Live)
+    // =========================================================================
+    const STORAGE_KEYS = {
+      city: 'bkl_selected_city_v1',
+      weatherCache: 'bkl_weather_cache_v1',
+      alertsCache: 'bkl_alerts_cache_v1',
+      notes: 'bkl_pinboard_notes_v1',
+      customLinks: 'bkl_custom_links_v1',
+    };
+
+    const CACHE_TTL_MS = 15 * 60 * 1000; // 15 Minuten Cache-Gültigkeit
+
+    const CITIES = {
+      'bad-krozingen': {
+        id: 'bad-krozingen',
+        name: 'Bad Krozingen',
+        region: 'Breisgau-Hochschwarzwald',
+        lat: 47.917,
+        lon: 7.702,
+      },
+      staufen: {
+        id: 'staufen',
+        name: 'Staufen im Breisgau',
+        region: 'Breisgau-Hochschwarzwald',
+        lat: 47.882,
+        lon: 7.731,
+      },
+      muellheim: {
+        id: 'muellheim',
+        name: 'Müllheim im Markgräflerland',
+        shortName: 'Müllheim',
+        region: 'Breisgau-Hochschwarzwald',
+        lat: 47.807,
+        lon: 7.632,
+      },
+      freiburg: {
+        id: 'freiburg',
+        name: 'Freiburg im Breisgau',
+        shortName: 'Freiburg',
+        region: 'Stadtkreis Freiburg',
+        lat: 47.999,
+        lon: 7.842,
+      },
+    };
+
+    const STARTER_LINKS = [
+      {
+        id: 'city-portal',
+        category: 'stadt',
+        title: 'Stadt Bad Krozingen',
+        desc: 'Offizielle Bekanntmachungen, Bürgerservice, Bauinfos & Rathaus-Kontakte.',
+        url: 'https://www.bad-krozingen.de/',
+        custom: false,
+      },
+      {
+        id: 'kreis-bhs',
+        category: 'stadt',
+        title: 'Landratsamt Breisgau-Hochschwarzwald',
+        desc: 'Kreisweite Services, Abfallkalender, Zulassung und amtliche Hinweise.',
+        url: 'https://www.lkbh.de/',
+        custom: false,
+      },
+      {
+        id: 'polizei-bw',
+        category: 'blaulicht',
+        title: 'Polizei Baden-Württemberg – Presseportal',
+        desc: 'Aktuelle Polizeimeldungen, Verkehrsunfälle und Fahndungen im Süden.',
+        url: 'https://www.presseportal.de/blaulicht/nr/110970',
+        custom: false,
+      },
+      {
+        id: 'autobahn-app',
+        category: 'blaulicht',
+        title: 'Autobahn / Verkehr (A5 Umgebung)',
+        desc: 'Überregionale Baustellen- und Störungsübersicht rund um Freiburg & Basel.',
+        url: 'https://www.autobahn.de/',
+        custom: false,
+      },
+      {
+        id: 'kur-events',
+        category: 'kultur',
+        title: 'Kur & Bäder GmbH – Veranstaltungen',
+        desc: 'Konzerte, Kurhaus-Programm, Ausstellungen und saisonale Märkte.',
+        url: 'https://www.bad-krozingen.de/erleben/veranstaltungen',
+        custom: false,
+      },
+      {
+        id: 'therme-info',
+        category: 'kultur',
+        title: 'Vita Classica Therme',
+        desc: 'Öffnungszeiten, Sauna-Infos und Auszeit-Angebote vor Ort.',
+        url: 'https://www.vita-classica.de/',
+        custom: false,
+      },
+    ];
+
+    const STARTER_NOTES = [
+      { id: 'n-1', tag: 'Ort / Tipp', text: 'Kurpark-Runde am Nachmittag planen', done: false },
+      { id: 'n-2', tag: 'Erledigung', text: 'Wochenmarkt-Einkauf vormerken', done: false },
+      { id: 'n-3', tag: 'Termin', text: 'Vor der Fahrt A5-Verkehrslage prüfen', done: true },
+    ];
+
+    const WMO_MAP = {
+      0: ['Klarer Himmel', '☀️'],
+      1: ['Überwiegend klar', '🌤️'],
+      2: ['Teilweise bewölkt', '⛅'],
+      3: ['Bedeckt', '☁️'],
+      45: ['Nebel', '🌫️'],
+      48: ['Reifnebel', '🌫️'],
+      51: ['Leichter Nieselregen', '🌦️'],
+      53: ['Mäßiger Nieselregen', '🌦️'],
+      55: ['Dichter Nieselregen', '🌧️'],
+      61: ['Leichter Regen', '🌧️'],
+      63: ['Mäßiger Regen', '🌧️'],
+      65: ['Starker Regen', '⛈️'],
+      71: ['Leichter Schneefall', '🌨️'],
+      73: ['Mäßiger Schneefall', '❄️'],
+      75: ['Starker Schneefall', '❄️'],
+      80: ['Regenschauer', '🌦️'],
+      81: ['Kräftige Schauer', '🌧️'],
+      82: ['Starkregen-Schauer', '⛈️'],
+      95: ['Gewitter', '⛈️'],
+    };
+
+    const state = {
+      cityId: localStorage.getItem(STORAGE_KEYS.city) || 'bad-krozingen',
+      hubCategory: 'all',
+      noteFilter: 'all',
+      notes: loadJSON(STORAGE_KEYS.notes, STARTER_NOTES),
+      customLinks: loadJSON(STORAGE_KEYS.customLinks, []),
+    };
+
+    function loadJSON(key, fallback) {
+      try {
+        const raw = localStorage.getItem(key);
+        if (!raw) return structuredClone(fallback);
+        const parsed = JSON.parse(raw);
+        return Array.isArray(parsed) ? parsed : structuredClone(fallback);
+      } catch {
+        return structuredClone(fallback);
+      }
+    }
+
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toast-container');
+      const tone =
+        type === 'error'
+          ? 'bg-rose-900 text-white border-rose-700'
+          : type === 'success'
+            ? 'bg-slate-900 text-white border-slate-700'
+            : 'bg-white text-slate-900 border-slate-200';
+      const el = document.createElement('div');
+      el.className = `fade-up pointer-events-auto px-4 py-3 rounded-2xl border shadow-lg text-xs sm:text-sm font-medium ${tone}`;
+      el.textContent = message;
+      container.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        el.style.transition = 'opacity 0.25s ease';
+        setTimeout(() => el.remove(), 260);
+      }, 3200);
+    }
+
+    function escapeHTML(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    // =========================================================================
+    // Uhrzeit & Datum
+    // =========================================================================
+    function updateClock() {
+      const now = new Date();
+      const timeStr = now.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+      const shortTime = now.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
+      const dateStr = now.toLocaleDateString('de-DE', { weekday: 'long', day: '2-digit', month: 'long', year: 'numeric' });
+
+      document.getElementById('live-clock').textContent = timeStr;
+      document.getElementById('live-clock-mobile').textContent = shortTime;
+      document.getElementById('live-date').textContent = dateStr;
+    }
+
+    // =========================================================================
+    // Ortsauswahl
+    // =========================================================================
+    function renderCityButtons() {
+      document.querySelectorAll('.city-btn').forEach((btn) => {
+        const id = btn.dataset.cityBtn;
+        const city = CITIES[id];
+        const active = id === state.cityId;
+        btn.textContent = city.shortName || city.name;
+        btn.className = active
+          ? 'city-btn px-3 py-1 rounded-lg text-xs font-semibold border transition bg-slate-900 text-white border-slate-900 shadow-sm'
+          : 'city-btn px-3 py-1 rounded-lg text-xs font-semibold border transition bg-white text-slate-700 border-slate-200 hover:bg-slate-50';
+      });
+
+      const current = CITIES[state.cityId] || CITIES['bad-krozingen'];
+      document.getElementById('active-city-pill').textContent = current.shortName || current.name;
+      document.getElementById('weather-city-title').textContent = current.shortName || current.name;
+      document.getElementById('weather-coords').textContent = `Open-Meteo • ${current.lat.toFixed(3)}° N, ${current.lon.toFixed(3)}° E`;
+    }
+
+    function selectCity(cityId) {
+      if (!CITIES[cityId]) return;
+      state.cityId = cityId;
+      localStorage.setItem(STORAGE_KEYS.city, cityId);
+      renderCityButtons();
+      loadWeather(false);
+    }
+
+    // =========================================================================
+    // Open-Meteo Wetter (mit localStorage-Cache & Fallback)
+    // =========================================================================
+    async function loadWeather(forceRefresh = false) {
+      const city = CITIES[state.cityId] || CITIES['bad-krozingen'];
+      const cacheKey = `${STORAGE_KEYS.weatherCache}_${city.id}`;
+      let cached = null;
+
+      try {
+        const raw = localStorage.getItem(cacheKey);
+        if (raw) cached = JSON.parse(raw);
+      } catch {
+        cached = null;
+      }
+
+      const isFresh = cached && Date.now() - cached.timestamp < CACHE_TTL_MS;
+      if (cached && !forceRefresh) {
+        renderWeather(cached.data, isFresh ? 'Cache (aktuell)' : 'Cache (älter)');
+        updateCacheLabel(cached.timestamp);
+        if (isFresh) return;
+      }
+
+      const url =
+        `https://api.open-meteo.com/v1/forecast?latitude=${city.lat}&longitude=${city.lon}` +
+        `&current=temperature_2m,relative_humidity_2m,apparent_temperature,precipitation,weather_code,wind_speed_10m` +
+        `&daily=weather_code,temperature_2m_max,temperature_2m_min,sunrise,sunset` +
+        `&timezone=Europe%2FBerlin&forecast_days=7`;
+
+      try {
+        const res = await fetch(url);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+        const savedAt = Date.now();
+        localStorage.setItem(cacheKey, JSON.stringify({ timestamp: savedAt, data }));
+        renderWeather(data, 'Live');
+        updateCacheLabel(savedAt);
+      } catch {
+        if (cached?.data) {
+          renderWeather(cached.data, 'Offline-Cache');
+          updateCacheLabel(cached.timestamp);
+          showToast('Wetter-API nicht erreichbar – zeige zwischengespeicherte Daten.', 'error');
+        } else {
+          renderWeatherFallback(city);
+          document.getElementById('cache-info').textContent = 'Cache: kein Eintrag';
+        }
+      }
+    }
+
+    function renderWeather(data, sourceLabel) {
+      const cur = data.current || {};
+      const daily = data.daily || {};
+      const code = Number(cur.weather_code ?? 2);
+      const [desc, emoji] = WMO_MAP[code] || ['Wechselhaft', '⛅'];
+
+      document.getElementById('weather-emoji').textContent = emoji;
+      document.getElementById('weather-badge').textContent = sourceLabel;
+      document.getElementById('weather-temp').textContent = `${Math.round(cur.temperature_2m ?? 0)}°`;
+      document.getElementById('weather-condition').textContent = desc;
+      document.getElementById('weather-feels').textContent =
+        `Gefühlt ${Math.round(cur.apparent_temperature ?? cur.temperature_2m ?? 0)}° • Niederschlag ${Number(cur.precipitation ?? 0).toFixed(1)} mm`;
+      document.getElementById('weather-humidity').textContent = `${Math.round(cur.relative_humidity_2m ?? 0)}%`;
+      document.getElementById('weather-wind').textContent = `${Math.round(cur.wind_speed_10m ?? 0)} km/h`;
+
+      const formatHM = (iso) => {
+        if (!iso || !iso.includes('T')) return '--:--';
+        return iso.split('T')[1].slice(0, 5);
+      };
+      document.getElementById('weather-sunrise').textContent = formatHM(daily.sunrise?.[0]);
+      document.getElementById('weather-sunset').textContent = formatHM(daily.sunset?.[0]);
+      document.getElementById('weather-updated-at').textContent = `Stand: ${formatHM(cur.time)} Uhr`;
+
+      const times = daily.time || [];
+      const grid = document.getElementById('forecast-grid');
+      grid.innerHTML = times.slice(0, 7).map((dateStr, idx) => {
+        const d = new Date(`${dateStr}T12:00:00`);
+        const dayName = idx === 0 ? 'Heute' : d.toLocaleDateString('de-DE', { weekday: 'short' });
+        const dayCode = Number(daily.weather_code?.[idx] ?? 2);
+        const [, dayEmoji] = WMO_MAP[dayCode] || ['Wechselhaft', '⛅'];
+        const maxT = Math.round(daily.temperature_2m_max?.[idx] ?? 0);
+        const minT = Math.round(daily.temperature_2m_min?.[idx] ?? 0);
+
+        return `
+          <div class="rounded-2xl bg-slate-50/90 border border-slate-200/70 p-2.5 text-center space-y-1">
+            <div class="text-[11px] font-bold text-slate-600">${escapeHTML(dayName)}</div>
+            <div class="text-xl leading-none">${dayEmoji}</div>
+            <div class="text-xs font-extrabold text-slate-900 tabular-nums">${maxT}° <span class="font-normal text-slate-400">/ ${minT}°</span></div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderWeatherFallback(city) {
+      document.getElementById('weather-badge').textContent = 'Hinweis';
+      document.getElementById('weather-temp').textContent = '--°';
+      document.getElementById('weather-condition').textContent = `Keine Live-Daten für ${city.name}`;
+      document.getElementById('weather-feels').textContent = 'Bitte Verbindung prüfen oder später erneut aktualisieren.';
+      document.getElementById('forecast-grid').innerHTML = '';
+    }
+
+    function updateCacheLabel(timestamp) {
+      const t = new Date(timestamp).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
+      document.getElementById('cache-info').textContent = `Cache: ${t} Uhr`;
+    }
+
+    // =========================================================================
+    // NINA Amtliche Warnungen (mit sicherem Fetch & Fallback)
+    // =========================================================================
+    async function loadNinaAlerts(forceRefresh = false) {
+      const badge = document.getElementById('alerts-badge');
+      const list = document.getElementById('alerts-list');
+
+      let cached = null;
+      try {
+        const raw = localStorage.getItem(STORAGE_KEYS.alertsCache);
+        if (raw) cached = JSON.parse(raw);
+      } catch {
+        cached = null;
+      }
+
+      if (cached && !forceRefresh && Date.now() - cached.timestamp < CACHE_TTL_MS) {
+        renderAlerts(cached.items, 'Cache');
+        return;
+      }
+
+      const endpoints = [
+        'https://warnung.bund.de/api31/mowas/mapData.json',
+        'https://warnung.bund.de/api31/dwd/mapData.json',
+      ];
+
+      try {
+        const collected = [];
+        for (const url of endpoints) {
+          const controller = new AbortController();
+          const timer = setTimeout(() => controller.abort(), 5000);
+          try {
+            const res = await fetch(url, { signal: controller.signal });
+            if (!res.ok) continue;
+            const items = await res.json();
+            if (!Array.isArray(items)) continue;
+            const relevant = items.filter((item) => {
+              const text = JSON.stringify(item).toLowerCase();
+              return text.includes('breisgau') || text.includes('08315') || text.includes('krozingen');
+            });
+            collected.push(...relevant.slice(0, 6));
+          } finally {
+            clearTimeout(timer);
+          }
+        }
+
+        localStorage.setItem(STORAGE_KEYS.alertsCache, JSON.stringify({ timestamp: Date.now(), items: collected }));
+        renderAlerts(collected, 'Live');
+      } catch {
+        if (cached?.items) {
+          renderAlerts(cached.items, 'Cache');
+        } else {
+          badge.textContent = 'Hinweis';
+          badge.className = 'px-2.5 py-1 rounded-full text-[11px] font-semibold bg-amber-50 text-amber-800 border border-amber-200';
+          list.innerHTML = `
+            <div class="rounded-2xl bg-amber-50/80 border border-amber-200 p-4 text-xs text-amber-900 space-y-1.5">
+              <div class="font-bold">Direkter NINA-Abruf aktuell nicht verfügbar</div>
+              <p class="text-amber-800/90">Manche Browser oder Netzwerke blockieren den direkten API-Zugriff. Prüfe aktuelle Lagen direkt über warnung.bund.de.</p>
+            </div>
+          `;
+        }
+      }
+    }
+
+    function renderAlerts(items, mode) {
+      const badge = document.getElementById('alerts-badge');
+      const list = document.getElementById('alerts-list');
+
+      if (!items.length) {
+        badge.textContent = `Entwarnung • ${mode}`;
+        badge.className = 'px-2.5 py-1 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200';
+        list.innerHTML = `
+          <div class="rounded-2xl bg-emerald-50/70 border border-emerald-200/80 p-4 text-xs text-emerald-900">
+            <div class="font-bold">Keine aktiven Warnmeldungen</div>
+            <p class="text-emerald-800/85 mt-0.5">Für den Landkreis Breisgau-Hochschwarzwald liegen aktuell keine Meldungen vor.</p>
+          </div>
+        `;
+        return;
+      }
+
+      badge.textContent = `${items.length} Meldung${items.length === 1 ? '' : 'en'} • ${mode}`;
+      badge.className = 'px-2.5 py-1 rounded-full text-[11px] font-semibold bg-amber-50 text-amber-800 border border-amber-200';
+
+      list.innerHTML = items.map((item) => {
+        const title = item.i18nTitle?.de || item.headline || 'Amtliche Warnmeldung';
+        const severity = item.severity || 'Meldung';
+        return `
+          <div class="rounded-2xl bg-amber-50/60 border border-amber-200 p-3.5 space-y-1">
+            <div class="text-[10px] font-bold uppercase tracking-wider text-amber-700">${escapeHTML(severity)}</div>
+            <div class="text-sm font-bold text-slate-900">${escapeHTML(title)}</div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    // =========================================================================
+    // Lokale News, Stadt & Events
+    // =========================================================================
+    const HUB_LABELS = {
+      all: 'Alle',
+      stadt: 'Stadt & Amt',
+      blaulicht: 'Blaulicht & Verkehr',
+      kultur: 'Kultur & Events',
+    };
+
+    function setHubCategory(cat) {
+      state.hubCategory = cat;
+      renderHubCategoryButtons();
+      renderHubItems();
+    }
+
+    function renderHubCategoryButtons() {
+      document.querySelectorAll('.hub-cat-btn').forEach((btn) => {
+        const cat = btn.dataset.hubCat;
+        const active = cat === state.hubCategory;
+        btn.textContent = HUB_LABELS[cat] || cat;
+        btn.className = active
+          ? 'hub-cat-btn px-3.5 py-1.5 rounded-xl text-xs font-semibold border transition bg-slate-900 text-white border-slate-900'
+          : 'hub-cat-btn px-3.5 py-1.5 rounded-xl text-xs font-semibold border transition bg-white text-slate-700 border-slate-200 hover:bg-slate-50';
+      });
+    }
+
+    function renderHubItems() {
+      const query = (document.getElementById('hub-search').value || '').trim().toLowerCase();
+      const allItems = [...STARTER_LINKS, ...state.customLinks];
+
+      const filtered = allItems.filter((item) => {
+        const matchesCat = state.hubCategory === 'all' || item.category === state.hubCategory;
+        const matchesQuery =
+          !query ||
+          item.title.toLowerCase().includes(query) ||
+          item.desc.toLowerCase().includes(query);
+        return matchesCat && matchesQuery;
+      });
+
+      const grid = document.getElementById('hub-grid');
+      if (!filtered.length) {
+        grid.innerHTML = `<div class="col-span-full rounded-2xl bg-slate-50 border border-slate-200 p-6 text-center text-sm text-slate-500">Keine passenden Einträge gefunden.</div>`;
+        return;
+      }
+
+      grid.innerHTML = filtered.map((item) => `
+        <article class="rounded-2xl bg-white border border-slate-200/90 p-4 shadow-card flex flex-col justify-between gap-3 hover:border-sky-300 transition">
+          <div class="space-y-1.5">
+            <div class="flex items-center justify-between gap-2">
+              <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-slate-100 text-slate-600">
+                ${escapeHTML(HUB_LABELS[item.category] || item.category)}
+              </span>
+              ${item.custom ? `<button type="button" onclick="removeCustomLink('${escapeHTML(item.id)}')" class="text-[11px] font-semibold text-rose-600 hover:underline">Entfernen</button>` : ''}
+            </div>
+            <h3 class="text-sm font-extrabold text-slate-900">${escapeHTML(item.title)}</h3>
+            <p class="text-xs text-slate-500 leading-relaxed">${escapeHTML(item.desc)}</p>
+          </div>
+          <a href="${escapeHTML(item.url)}" target="_blank" rel="noopener noreferrer" class="text-xs font-semibold text-sky-700 hover:text-sky-900 inline-flex items-center gap-1">
+            Seite öffnen <span aria-hidden="true">&rarr;</span>
+          </a>
+        </article>
+      `).join('');
+    }
+
+    function openLinkModal() {
+      const m = document.getElementById('link-modal');
+      m.classList.remove('hidden');
+      m.classList.add('flex');
+    }
+
+    function closeLinkModal() {
+      const m = document.getElementById('link-modal');
+      m.classList.add('hidden');
+      m.classList.remove('flex');
+    }
+
+    function submitCustomLink(e) {
+      e.preventDefault();
+      const category = document.getElementById('link-category').value;
+      const title = document.getElementById('link-title').value.trim();
+      const desc = document.getElementById('link-desc').value.trim();
+      const url = document.getElementById('link-url').value.trim();
+      if (!title || !url) return;
+
+      state.customLinks.unshift({
+        id: `custom-${Date.now()}`,
+        category,
+        title,
+        desc: desc || 'Eigener lokaler Link',
+        url,
+        custom: true,
+      });
+      localStorage.setItem(STORAGE_KEYS.customLinks, JSON.stringify(state.customLinks));
+      e.target.reset();
+      closeLinkModal();
+      renderHubItems();
+      showToast('Lokaler Link gespeichert.', 'success');
+    }
+
+    function removeCustomLink(id) {
+      state.customLinks = state.customLinks.filter((l) => l.id !== id);
+      localStorage.setItem(STORAGE_KEYS.customLinks, JSON.stringify(state.customLinks));
+      renderHubItems();
+      showToast('Link entfernt.', 'info');
+    }
+
+    // =========================================================================
+    // Persönliche Pinnwand / Notizen
+    // =========================================================================
+    const NOTE_LABELS = {
+      all: 'Alle',
+      open: 'Offen',
+      done: 'Erledigt',
+    };
+
+    function saveNotes() {
+      localStorage.setItem(STORAGE_KEYS.notes, JSON.stringify(state.notes));
+    }
+
+    function addQuickNote(e) {
+      e.preventDefault();
+      const input = document.getElementById('quick-note-text');
+      const tag = document.getElementById('quick-note-tag').value;
+      const text = input.value.trim();
+      if (!text) return;
+
+      state.notes.unshift({ id: `note-${Date.now()}`, tag, text, done: false });
+      saveNotes();
+      input.value = '';
+      renderNotes();
+      showToast('Notiz angepinnt.', 'success');
+    }
+
+    function openNoteModal() {
+      const m = document.getElementById('note-modal');
+      m.classList.remove('hidden');
+      m.classList.add('flex');
+    }
+
+    function closeNoteModal() {
+      const m = document.getElementById('note-modal');
+      m.classList.add('hidden');
+      m.classList.remove('flex');
+    }
+
+    function submitModalNote(e) {
+      e.preventDefault();
+      const tag = document.getElementById('modal-note-tag').value;
+      const text = document.getElementById('modal-note-text').value.trim();
+      if (!text) return;
+
+      state.notes.unshift({ id: `note-${Date.now()}`, tag, text, done: false });
+      saveNotes();
+      e.target.reset();
+      closeNoteModal();
+      renderNotes();
+      showToast('Notiz gespeichert.', 'success');
+    }
+
+    function toggleNoteDone(id) {
+      state.notes = state.notes.map((n) => (n.id === id ? { ...n, done: !n.done } : n));
+      saveNotes();
+      renderNotes();
+    }
+
+    function deleteNote(id) {
+      state.notes = state.notes.filter((n) => n.id !== id);
+      saveNotes();
+      renderNotes();
+      showToast('Notiz gelöscht.', 'info');
+    }
+
+    function setNoteFilter(filter) {
+      state.noteFilter = filter;
+      renderNoteFilterButtons();
+      renderNotes();
+    }
+
+    function renderNoteFilterButtons() {
+      document.querySelectorAll('.note-filter-btn').forEach((btn) => {
+        const f = btn.dataset.noteFilter;
+        const active = f === state.noteFilter;
+        btn.textContent = NOTE_LABELS[f] || f;
+        btn.className = active
+          ? 'note-filter-btn px-3 py-1 rounded-lg text-xs font-semibold border transition bg-slate-900 text-white border-slate-900'
+          : 'note-filter-btn px-3 py-1 rounded-lg text-xs font-semibold border transition bg-white text-slate-700 border-slate-200 hover:bg-slate-50';
+      });
+    }
+
+    function renderNotes() {
+      const list = document.getElementById('notes-list');
+      const items = state.notes.filter((n) => {
+        if (state.noteFilter === 'open') return !n.done;
+        if (state.noteFilter === 'done') return n.done;
+        return true;
+      });
+
+      if (!items.length) {
+        list.innerHTML = `<div class="col-span-full rounded-2xl bg-slate-50 border border-slate-200 p-5 text-center text-xs text-slate-500">Keine Notizen in dieser Ansicht.</div>`;
+        return;
+      }
+
+      list.innerHTML = items.map((n) => `
+        <div class="rounded-2xl bg-white border border-slate-200/90 p-4 flex items-start justify-between gap-3 shadow-card">
+          <label class="flex items-start gap-2.5 cursor-pointer flex-1 min-w-0">
+            <input type="checkbox" ${n.done ? 'checked' : ''} onchange="toggleNoteDone('${escapeHTML(n.id)}')" class="mt-0.5 rounded border-slate-300 text-sky-600 focus:ring-sky-500" />
+            <div class="min-w-0">
+              <span class="inline-block px-2 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wider bg-sky-50 text-sky-700 border border-sky-200 mb-1">${escapeHTML(n.tag)}</span>
+              <p class="text-sm break-words ${n.done ? 'line-through text-slate-400' : 'text-slate-800 font-medium'}">${escapeHTML(n.text)}</p>
+            </div>
+          </label>
+          <button type="button" onclick="deleteNote('${escapeHTML(n.id)}')" class="text-slate-400 hover:text-rose-600 text-xs font-semibold px-1.5 py-0.5 rounded-lg hover:bg-rose-50 transition" title="Löschen">✕</button>
+        </div>
+      `).join('');
+    }
+
+    // =========================================================================
+    // Export, Import & Reset
+    // =========================================================================
+    function exportPinboardJSON() {
+      const payload = {
+        app: 'Bad Krozingen Live',
+        exportedAt: new Date().toISOString(),
+        notes: state.notes,
+        customLinks: state.customLinks,
+      };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'bad-krozingen-live-daten.json';
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('JSON-Export heruntergeladen.', 'success');
+    }
+
+    function importPinboardJSON(event) {
+      const file = event.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const parsed = JSON.parse(String(reader.result || '{}'));
+          if (Array.isArray(parsed.notes)) {
+            state.notes = parsed.notes;
+            saveNotes();
+          }
+          if (Array.isArray(parsed.customLinks)) {
+            state.customLinks = parsed.customLinks;
+            localStorage.setItem(STORAGE_KEYS.customLinks, JSON.stringify(state.customLinks));
+          }
+          renderNotes();
+          renderHubItems();
+          showToast('Daten erfolgreich importiert.', 'success');
+        } catch {
+          showToast('Ungültige JSON-Datei.', 'error');
+        }
+      };
+      reader.readAsText(file);
+      event.target.value = '';
+    }
+
+    function resetLocalData() {
+      state.notes = structuredClone(STARTER_NOTES);
+      state.customLinks = [];
+      saveNotes();
+      localStorage.removeItem(STORAGE_KEYS.customLinks);
+      renderNotes();
+      renderHubItems();
+      showToast('Pinnwand und eigene Links auf Standard zurückgesetzt.', 'info');
+    }
+
+    // =========================================================================
+    // Initialisierung
+    // =========================================================================
+    async function refreshAllData(force = false) {
+      const icon = document.getElementById('refresh-icon');
+      icon.classList.add('animate-spin');
+      try {
+        await Promise.all([loadWeather(force), loadNinaAlerts(force)]);
+        if (force) showToast('Live-Daten aktualisiert.', 'success');
+      } finally {
+        icon.classList.remove('animate-spin');
+      }
+    }
+
+    updateClock();
+    setInterval(updateClock, 1000);
+    renderCityButtons();
+    renderHubCategoryButtons();
+    renderNoteFilterButtons();
+    renderHubItems();
+    renderNotes();
+    refreshAllData(false);
+  </script>
+</body>
+</html>
